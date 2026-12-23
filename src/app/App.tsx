@@ -5,7 +5,7 @@ import { entryId, loadLibrary, loadSettings, removeEntry, saveSettings, upsertEn
 import { decode, extensionOf, isSupported, looksBinary, MAX_BYTES, parseText, SUPPORTED, type ParsedDocument } from '../parsers';
 import { platform, PermissionError, type DropResult, type PickedFile, type PickedFolder } from '../platform';
 import { Reader } from '../reader/Reader';
-import { tokenize } from '../reader/tokenizer';
+import { tokenAtWord, tokenize } from '../reader/tokenizer';
 import { autoColors, contrastRatio } from '../settings/contrast';
 import { FONTS, type Settings } from '../settings/defaults';
 import { ThemePanel } from '../settings/ThemePanel';
@@ -66,15 +66,18 @@ export function App() {
   const openRef = useRef(open);
   openRef.current = open;
 
-  const saveProgress = useCallback((tokenIndex: number) => {
+  const saveProgress = useCallback((tokenIndex: number, section?: string) => {
     const cur = openRef.current;
-    if (!cur) return;
-    const entry = { ...cur.entry, tokenIndex, totalTokens: tokens.length, updatedAt: Date.now() };
+    if (!cur || !tokens.length) return;
+    const entry = {
+      ...cur.entry, tokenIndex, wordIndex: tokens[Math.min(tokenIndex, tokens.length - 1)].word, section,
+      totalTokens: tokens.length, updatedAt: Date.now(),
+    };
     const { library, saved } = upsertEntry(entry);
     setLibrary(library);
     warnStorage(saved, 'No pude guardar tu avance en este navegador.');
     setOpen({ ...cur, entry });
-  }, [tokens.length]);
+  }, [tokens]);
 
   const openFile = useCallback(async (file: PickedFile) => {
     setNotice(null);
@@ -98,7 +101,8 @@ export function App() {
     const known = loadLibrary().find((e) => e.id === id);
     const entry: LibraryEntry = {
       id, name: file.name, format: extensionOf(file.name) || 'txt', sizeBytes: file.sizeBytes, wordCount: doc.wordCount,
-      tokenIndex: known?.tokenIndex ?? 0, totalTokens: known?.totalTokens ?? 0, updatedAt: Date.now(), absPath: file.absPath,
+      tokenIndex: known?.tokenIndex ?? 0, wordIndex: known?.wordIndex, section: known?.section,
+      totalTokens: known?.totalTokens ?? 0, updatedAt: Date.now(), absPath: file.absPath,
     };
     setOpen({ doc, entry });
   }, [settings.latexEquations]);
@@ -184,7 +188,10 @@ export function App() {
     return () => window.removeEventListener('rsvp:update', onUpdate);
   }, []);
 
-  const startIndex = open ? Math.min(open.entry.tokenIndex, Math.max(0, tokens.length - 1)) : 0;
+  // Retomar por palabra (estable); las entradas viejas solo tienen el índice de token.
+  const startIndex = !open || !tokens.length ? 0
+    : open.entry.wordIndex !== undefined ? tokenAtWord(tokens, open.entry.wordIndex)
+    : Math.min(open.entry.tokenIndex, tokens.length - 1);
 
   return (
     <div className={`app${panel ? ' with-panel' : ''}${open ? ' reading' : ''}`}>
@@ -215,6 +222,9 @@ export function App() {
             startIndex={startIndex}
             wpm={settings.wpm}
             showGuides={settings.showGuides}
+            pauseAtChapter={settings.pauseAtChapter}
+            sessionMinutes={settings.sessionMinutes}
+            onSettings={update}
             onWpm={(wpm) => update({ wpm })}
             onProgress={saveProgress}
             onClose={() => setOpen(null)}

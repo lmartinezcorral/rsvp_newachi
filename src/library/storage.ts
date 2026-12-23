@@ -1,6 +1,6 @@
 // Persistencia local: ajustes y biblioteca (solo metadatos, NUNCA el contenido de los archivos).
 // ponytail: localStorage (techo ~5 MB, la biblioteca pesa KB) → upgrade: IndexedDB si algún día se guarda contenido.
-import { DEFAULT_SETTINGS, FONTS, SIZE_MAX, SIZE_MIN, WPM_MAX, WPM_MIN, type Settings } from '../settings/defaults';
+import { DEFAULT_SETTINGS, FONTS, SESSION_OPTIONS, SIZE_MAX, SIZE_MIN, WPM_MAX, WPM_MIN, type Settings } from '../settings/defaults';
 
 const SETTINGS_KEY = 'rsvp:settings:v1';
 const LIBRARY_KEY = 'rsvp:library:v1';
@@ -13,6 +13,8 @@ export interface LibraryEntry {
   sizeBytes: number;
   wordCount: number;
   tokenIndex: number;
+  wordIndex?: number; // posición estable: no cambia con «palabras por golpe» ni al saltar código
+  section?: string; // capítulo donde quedó, para mostrarlo en recientes y al retomar
   totalTokens: number;
   updatedAt: number;
   absPath?: string; // escritorio: reabrir sin volver a elegir
@@ -55,6 +57,8 @@ export function loadSettings(): Settings {
     showGuides: typeof s.showGuides === 'boolean' ? s.showGuides : d.showGuides,
     skipCodeBlocks: typeof s.skipCodeBlocks === 'boolean' ? s.skipCodeBlocks : d.skipCodeBlocks,
     latexEquations: s.latexEquations === 'raw' ? 'raw' : 'marker',
+    pauseAtChapter: typeof s.pauseAtChapter === 'boolean' ? s.pauseAtChapter : d.pauseAtChapter,
+    sessionMinutes: SESSION_OPTIONS.find((n) => n === s.sessionMinutes) ?? d.sessionMinutes,
   };
 }
 

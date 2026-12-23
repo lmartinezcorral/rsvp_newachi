@@ -1,3 +1,4 @@
+import { inferStructure } from './structure';
 import { makeDocument, type Block } from './types';
 
 // Formatos donde cada línea cuenta (no se unen líneas sueltas).
@@ -13,5 +14,6 @@ export function parsePlain(text: string, fileName: string, ext: string) {
         ? para.split('\n').map((line) => ({ kind: 'paragraph', text: line }))
         : [{ kind: 'paragraph', text: para.replace(/\n/g, ' ') }],
     );
-  return makeDocument(blocks, fileName, ext || 'txt');
+  // Código, logs y datos se leen línea por línea; solo la prosa pasa por la inferencia de títulos.
+  return makeDocument(byLine ? blocks : inferStructure(blocks), fileName, ext || 'txt');
 }

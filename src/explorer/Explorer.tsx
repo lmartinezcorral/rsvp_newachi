@@ -92,7 +92,7 @@ export function Explorer(p: Props) {
                   <button className="file" onClick={() => p.onOpenRecent(e)}>
                     <span className="name">{e.name}</span>
                     <span className="muted">
-                      {pct >= 100 ? 'Terminado' : `${pct}% · ${fmtTime(e.wordCount * (1 - pct / 100), p.wpm)} restantes`} ·{' '}
+                      {pct >= 100 ? 'Terminado' : `${e.section ? `«${e.section}» · ` : ''}${pct}% · ${fmtTime(e.wordCount * (1 - pct / 100), p.wpm)} restantes`} ·{' '}
                       {new Date(e.updatedAt).toLocaleDateString('es-MX')}
                     </span>
                     <progress value={pct} max={100} aria-label={`Avance ${pct}%`} />

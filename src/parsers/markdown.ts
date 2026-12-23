@@ -1,3 +1,4 @@
+import { inferStructure } from './structure';
 import { makeDocument, type Block } from './types';
 
 /** Quita marcas inline de Markdown y deja solo el texto legible. */
@@ -15,6 +16,8 @@ export function stripInline(s: string): string {
 }
 
 export function parseMarkdown(text: string, fileName: string) {
+  // Exportaciones de Kindle/Calibre traen «**Title:** …» al inicio.
+  const declared = text.slice(0, 2000).match(/^\*\*(?:Title|Título):\*\*\s*(.+)$/m)?.[1];
   const lines = text.replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '').split('\n');
   const blocks: Block[] = [];
   let para: string[] = [];
@@ -54,5 +57,5 @@ export function parseMarkdown(text: string, fileName: string) {
     para.push(line.replace(/\|/g, ' '));
   }
   flush();
-  return makeDocument(blocks, fileName, 'md');
+  return makeDocument(inferStructure(blocks), fileName, 'md', declared && stripInline(declared));
 }

@@ -99,6 +99,10 @@ export function ThemePanel({ settings: s, colors, onChange, onClose }: Props) {
           <input type="checkbox" checked={s.skipCodeBlocks} onChange={(e) => onChange({ skipCodeBlocks: e.target.checked })} />
         </label>
         <label className="row between">
+          Pausa para pensar al terminar cada capítulo
+          <input type="checkbox" checked={s.pauseAtChapter} onChange={(e) => onChange({ pauseAtChapter: e.target.checked })} />
+        </label>
+        <label className="row between">
           Ecuaciones LaTeX
           <select value={s.latexEquations} onChange={(e) => onChange({ latexEquations: e.target.value as 'marker' | 'raw' })}>
             <option value="marker">Como [ecuación]</option>

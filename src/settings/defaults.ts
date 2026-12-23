@@ -9,6 +9,8 @@ export interface Settings {
   showGuides: boolean;
   skipCodeBlocks: boolean;
   latexEquations: 'marker' | 'raw';
+  pauseAtChapter: boolean; // pausa para pensar al terminar cada capítulo
+  sessionMinutes: number; // 0 = sin límite; si no, se detiene al final de la oración
 }
 
 // Fuentes del sistema: cero peticiones de red y nada que falle sin conexión (RNF-01, S-35).
@@ -44,4 +46,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showGuides: true,
   skipCodeBlocks: false,
   latexEquations: 'marker',
+  pauseAtChapter: true,
+  sessionMinutes: 0,
 };
+
+export const SESSION_OPTIONS = [0, 5, 10, 15, 20, 30, 45, 60] as const;
