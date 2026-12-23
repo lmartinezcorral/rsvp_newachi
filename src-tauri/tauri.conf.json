@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RSVP",
+  "version": "../package.json",
+  "identifier": "mx.newachi.rsvp",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "RSVP · Lectura rápida",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 420,
+        "minHeight": 480,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "deb",
+      "appimage"
+    ],
+    "createUpdaterArtifacts": true,
+    "shortDescription": "Lectura rápida palabra por palabra",
+    "longDescription": "Lee documentos .tex, .md, .txt, .html y .xml palabra por palabra en el centro de la pantalla. Tus archivos no salen de tu equipo.",
+    "category": "Education",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "Spanish",
+          "English"
+        ]
+      }
+    },
+    "linux": {
+      "deb": {
+        "section": "text"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUwOTk0QUQyRTM1NzgxNEIKUldSTGdWZmowa3FaNEhWU3RLUTVFN01HSFV6NFU0VUpuMGRnTHlLendPQXlZNEFmaGQ5MXBUdUwK",
+      "endpoints": [
+        "https://github.com/lmartinezcorral/rsvp_newachi/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

@@ -1,0 +1,50 @@
+# Instaladores de escritorio (07-app-escritorio §7). Se dispara al etiquetar vX.Y.Z.
+# La release nace en BORRADOR: una persona revisa artefactos y notas y la publica.
+# Nadie compila ni sube binarios a mano (S-55).
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false # si falla una arquitectura, las demás siguen y la release lo dice (S-49)
+      matrix:
+        include:
+          - os: windows-latest # .exe NSIS x64
+            target: x86_64-pc-windows-msvc
+          - os: ubuntu-22.04 # .deb amd64 + .AppImage
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-22.04-arm # .deb arm64 (runner ARM de GitHub)
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: '${{ matrix.target }}' }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: 'src-tauri -> target' }
+      - name: Dependencias del sistema (Linux)
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - run: npm test
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Clave del actualizador: SOLO como secret del repo, nunca en el código.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'RSVP v__VERSION__'
+          releaseBody: 'Instaladores de RSVP. Windows puede avisar «editor desconocido»: Más información → Ejecutar de todas formas. Revisa que estén los 4 artefactos antes de publicar.'
+          releaseDraft: true
+          prerelease: false
+          args: --target ${{ matrix.target }}

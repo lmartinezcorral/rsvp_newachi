@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "tests/fixtures/ejemplo.html"
+        ],
+        "createdAt": "2026-12-23T03:46:28.313Z",
+        "reason": "Iron Man: fixture de prueba del parser HTML (U-03), nunca se muestra; copia de la documentación de Muse"
+      }
+    ]
+  }
+}
