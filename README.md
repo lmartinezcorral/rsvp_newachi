@@ -34,7 +34,7 @@ npm run tauri build  # instalador de la plataforma actual (requiere la clave del
 
 ## Despliegue web (Cloudflare Pages)
 
-Proyecto `rsvp`, preset Vite, build `npm run build`, salida `dist/`. `public/_headers` (CSP y cabeceras) y `public/_redirects` (fallback SPA) viajan en el build. DNS: `rsvp` CNAME proxied en la zona `newachi.mx` (Black Panther).
+Proyecto `rsvp`, preset Vite, build `npm run build`, salida `dist/`. `public/_headers` (CSP y cabeceras) y `public/_redirects` (fallback SPA) viajan en el build. Subdominio de Pages: `rsvp-5rv.pages.dev` (`rsvp.pages.dev` estaba ocupado). DNS: `rsvp` CNAME proxied a `rsvp-5rv.pages.dev` en la zona `newachi.mx` (Black Panther). Cada push a `main` despliega solo; cada PR genera una vista previa.
 
 ## Release de escritorio
 
