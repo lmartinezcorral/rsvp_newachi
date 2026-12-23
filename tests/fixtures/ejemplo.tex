@@ -1,0 +1,28 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\title{Lectura rápida con RSVP}
+\author{Equipo Newáchi}
+\begin{document}
+\maketitle
+
+\section{Introducción}
+La presentación visual serial rápida muestra \textbf{una palabra a la vez} en el centro de la pantalla. El ojo no se mueve: el texto pasa. Estudios clásicos \cite{forster1970} describen la técnica desde los años setenta.
+
+\section{Cómo funciona}
+Cada palabra se alinea por su letra de reconocimiento óptimo, situada cerca del 35\% de su longitud. La velocidad se mide en palabras por minuto y las pausas se alargan al final de cada oración.
+
+\begin{itemize}
+  \item Sin movimientos sacádicos.
+  \item Velocidad ajustable en vivo.
+  \item Funciona con archivos locales.
+\end{itemize}
+
+La duración de cada palabra puede modelarse como:
+\begin{equation}
+  t = \frac{60000}{\mathrm{ppm}} \times f(\mathrm{palabra})
+\end{equation}
+
+\section{Conclusión}
+Leer apuntes en \emph{LaTeX} sin compilarlos es posible si el parser extrae el texto y descarta los comandos. Eso es exactamente lo que hace RSVP.
+
+\end{document}

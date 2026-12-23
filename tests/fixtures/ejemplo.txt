@@ -1,0 +1,9 @@
+Lectura rápida con RSVP
+
+La presentación visual serial rápida muestra una palabra a la vez, fija en el centro de la pantalla. El niño que lee en Cuauhtémoc, Chihuahua, no necesita mover los ojos: el texto pasa frente a él.
+
+¿A qué velocidad se puede leer? Una persona lee en silencio entre 200 y 300 palabras por minuto. Con práctica y pausas inteligentes, 600 palabras por minuto es alcanzable; 1,500 es el límite de la app, no una recomendación.
+
+Los números también cuentan: en 2026, un documento de 12,500 palabras a 500 ppm toma 25 minutos. La rehabilitación de la lectura, como la del cuerpo, es gradual: primero técnica, luego velocidad.
+
+Al pausar, se muestra el párrafo completo. Así se recupera el contexto sin perder el hilo, y al reanudar la palabra siguiente aparece exactamente donde el ojo ya está mirando.
