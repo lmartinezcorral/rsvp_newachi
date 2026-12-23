@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseText } from '../src/parsers';
 import { autoColors, contrastRatio } from '../src/settings/contrast';
-import { orpIndex, sentenceStart, tokenize } from '../src/reader/tokenizer';
+import { orpIndex, sentenceStart, tokenize, tokenMs } from '../src/reader/tokenizer';
+import { advance } from '../src/reader/useClock';
 
 describe('tokenizer', () => {
   it('U-06 ORP dentro de la palabra y ≈35%', () => {
@@ -44,5 +45,25 @@ describe('contraste', () => {
     }
     expect(autoColors('#FFFFFF').textAdjusted).toBe(false);
     expect(autoColors('#808080').textAdjusted).toBe(true);
+  });
+});
+
+describe('reloj', () => {
+  it('sin deriva: cuadros de 16 ms suman exactamente la duración teórica', () => {
+    const tokens = tokenize(parseText('Uno dos tres, cuatro. Cinco seis siete ocho nueve diez.', 'a.txt'));
+    const total = tokens.reduce((s, t) => s + tokenMs(t, 300), 0);
+    let state = { index: 0, acc: 0, done: false };
+    let elapsed = 0;
+    while (!state.done) { elapsed += 16; state = advance(tokens, state.index, state.acc + 16, 300); }
+    expect(elapsed).toBeGreaterThanOrEqual(total);
+    expect(elapsed - total).toBeLessThan(16);
+  });
+
+  it('cambiar la velocidad en vivo no reinicia la posición', () => {
+    const tokens = tokenize(parseText('a b c d e f g h i j', 'a.txt'));
+    const at300 = advance(tokens, 0, 1000, 300); // ~5 tokens cortos
+    const at600 = advance(tokens, at300.index, 500, 600);
+    expect(at600.index).toBeGreaterThan(at300.index);
+    expect(at600.index - at300.index).toBeGreaterThanOrEqual(at300.index - 1);
   });
 });

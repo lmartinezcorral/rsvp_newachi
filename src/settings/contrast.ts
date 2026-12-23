@@ -83,7 +83,10 @@ export function autoColors(textHex: string): AutoColors {
   const fitted = fit(h, bgSat, 0.5, extreme, text, TARGET);
   const bgL = dark ? Math.min(fitted, 0.12) : Math.max(fitted, 0.93);
   const background = hsl(h, bgSat, bgL);
-  const accentHue = (h + 150) % 360;
+  // Acento de marca (naranja) salvo que el texto ya sea de ese tono: entonces su complementario.
+  const BRAND_HUE = 14;
+  const nearBrand = s > 0.15 && Math.abs(((h - BRAND_HUE + 540) % 360) - 180) < 40;
+  const accentHue = nearBrand ? (h + 180) % 360 : BRAND_HUE;
   const accent = hsl(accentHue, 0.85, fit(accentHue, 0.85, 0.5, 1 - extreme, background, ACCENT_TARGET));
   return { text, background, accent, textAdjusted };
 }

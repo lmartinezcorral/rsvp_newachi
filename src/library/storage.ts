@@ -1,0 +1,84 @@
+// Persistencia local: ajustes y biblioteca (solo metadatos, NUNCA el contenido de los archivos).
+// ponytail: localStorage (techo ~5 MB, la biblioteca pesa KB) → upgrade: IndexedDB si algún día se guarda contenido.
+import { DEFAULT_SETTINGS, FONTS, SIZE_MAX, SIZE_MIN, WPM_MAX, WPM_MIN, type Settings } from '../settings/defaults';
+
+const SETTINGS_KEY = 'rsvp:settings:v1';
+const LIBRARY_KEY = 'rsvp:library:v1';
+const MAX_ENTRIES = 50;
+
+export interface LibraryEntry {
+  id: string;
+  name: string;
+  format: string;
+  sizeBytes: number;
+  wordCount: number;
+  tokenIndex: number;
+  totalTokens: number;
+  updatedAt: number;
+  absPath?: string; // escritorio: reabrir sin volver a elegir
+}
+
+const clamp = (n: unknown, min: number, max: number, fallback: number) =>
+  typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+const isHex = (s: unknown): s is string => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s);
+
+function read<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null; // JSON corrupto o almacenamiento bloqueado: defaults sin romper (S-38)
+  }
+}
+
+/** Devuelve false si no se pudo guardar (modo privado, cuota llena: S-36/S-37). */
+function write(key: string, value: unknown): boolean {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadSettings(): Settings {
+  const s = read<Partial<Settings>>(SETTINGS_KEY) ?? {};
+  const d = DEFAULT_SETTINGS;
+  return {
+    wpm: clamp(s.wpm, WPM_MIN, WPM_MAX, d.wpm),
+    chunkSize: ([1, 2, 3] as const).find((n) => n === s.chunkSize) ?? d.chunkSize,
+    textColor: isHex(s.textColor) ? s.textColor : d.textColor,
+    backgroundMode: s.backgroundMode === 'manual' ? 'manual' : 'auto',
+    backgroundColor: isHex(s.backgroundColor) ? s.backgroundColor : d.backgroundColor,
+    fontFamily: s.fontFamily && s.fontFamily in FONTS ? s.fontFamily : d.fontFamily,
+    fontSize: clamp(s.fontSize, SIZE_MIN, SIZE_MAX, d.fontSize),
+    showGuides: typeof s.showGuides === 'boolean' ? s.showGuides : d.showGuides,
+    skipCodeBlocks: typeof s.skipCodeBlocks === 'boolean' ? s.skipCodeBlocks : d.skipCodeBlocks,
+    latexEquations: s.latexEquations === 'raw' ? 'raw' : 'marker',
+  };
+}
+
+export const saveSettings = (s: Settings) => write(SETTINGS_KEY, s);
+
+export function loadLibrary(): LibraryEntry[] {
+  const list = read<LibraryEntry[]>(LIBRARY_KEY);
+  return Array.isArray(list) ? list.filter((e) => e && typeof e.id === 'string') : [];
+}
+
+export function upsertEntry(entry: LibraryEntry): { library: LibraryEntry[]; saved: boolean } {
+  const library = [entry, ...loadLibrary().filter((e) => e.id !== entry.id)].slice(0, MAX_ENTRIES);
+  return { library, saved: write(LIBRARY_KEY, library) };
+}
+
+export function removeEntry(id: string): LibraryEntry[] {
+  const library = loadLibrary().filter((e) => e.id !== id);
+  write(LIBRARY_KEY, library);
+  return library;
+}
+
+/** Identidad estable de un archivo sin leer su contenido (FNV-1a de nombre|tamaño|fecha). */
+export function entryId(name: string, sizeBytes: number, lastModified: number): string {
+  let h = 0x811c9dc5;
+  for (const c of `${name}|${sizeBytes}|${lastModified}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+  return (h >>> 0).toString(36);
+}
