@@ -187,7 +187,8 @@ export function App() {
   const startIndex = open ? Math.min(open.entry.tokenIndex, Math.max(0, tokens.length - 1)) : 0;
 
   return (
-    <div className="app">
+    <div className={`app${panel ? ' with-panel' : ''}${open ? ' reading' : ''}`}>
+      <div className="content">
       {banner && (
         <div className="banner" role="status">
           {banner.text}
@@ -235,6 +236,7 @@ export function App() {
           </>
         )}
       </main>
+      </div>
       {panel && <ThemePanel settings={settings} colors={colors} onChange={update} onClose={() => setPanel(false)} />}
       {dragging && <div className="dropzone" aria-hidden>Suelta aquí tus archivos o carpetas</div>}
     </div>
