@@ -55,7 +55,7 @@ export function ThemePanel({ settings: s, colors, onChange, onClose }: Props) {
           </label>
         )}
         <p className="muted" aria-live="polite">
-          Contraste {ratio.toFixed(1)}:1 {ratio >= TARGET ? '✓' : ''}
+          Contraste {ratio.toFixed(1)}:1{ratio >= TARGET ? ' · cumple' : ' · bajo'}
           {s.backgroundMode === 'auto' && colors.textAdjusted && ' · Ajusté el tono del texto para mantener el contraste mínimo.'}
         </p>
         {lowManual && (

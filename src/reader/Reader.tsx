@@ -1,25 +1,36 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from '../app/Icon';
+import { deleteMark, listMarks, putMark, type Mark, type MarkColor } from '../library/db';
+import type { OpenMode } from '../library/Library';
 import type { ParsedDocument } from '../parsers';
-import { SESSION_OPTIONS, WPM_MAX, WPM_MIN, type Settings } from '../settings/defaults';
+import { markdownName } from '../parsers/toMarkdown';
+import { platform } from '../platform';
+import { accentOn } from '../settings/contrast';
+import { FONTS, PAGE_THEMES, PAGE_WPM, SESSION_OPTIONS, WPM_MAX, WPM_MIN, type Settings } from '../settings/defaults';
+import { PagedView, type Selection } from './PagedView';
+import { NotesPanel, SearchPanel, SelectionMenu, TypePanel } from './Panels';
+import { marksToMarkdown } from './search';
 import { buildSections, chapterAt, mainStart, sectionAt, spanMs, type Section } from './sections';
 import { blockStart, sentenceStart, tokenMs, type Token } from './tokenizer';
 import { useClock } from './useClock';
 
+export interface Progress { word: number; fraction: number; section?: string; chapterLeft?: number }
+
 interface Props {
   doc: ParsedDocument;
+  bookId: string;
   tokens: Token[];
   startIndex: number;
-  wpm: number;
-  showGuides: boolean;
-  pauseAtChapter: boolean;
-  sessionMinutes: number;
+  initialMode: OpenMode;
+  settings: Settings;
   onSettings(patch: Partial<Settings>): void;
-  onWpm(wpm: number): void;
-  onProgress(index: number, section?: string): void;
+  onProgress(p: Progress): void;
+  onSaveMarkdown(): void;
+  onOpenSettings(): void;
   onClose(): void;
 }
 
-type View = 'rsvp' | 'index' | 'page';
+type Drawer = null | 'index' | 'search' | 'notes' | 'type';
 type Stop = { kind: 'chapter'; done: Section; next?: Section } | { kind: 'session'; ms: number; words: number };
 
 const fmtMin = (ms: number) => {
@@ -27,8 +38,7 @@ const fmtMin = (ms: number) => {
   return min < 1 ? 'menos de 1 min' : `${min} min`;
 };
 const pct = (i: number, n: number) => `${Math.round(((i + 1) / n) * 100)}%`;
-/** Página completa: el capítulo entero si cabe; si no, un tramo alrededor de la posición. */
-const PAGE_MAX = 6000;
+const wordsMin = (words: number) => fmtMin((words / PAGE_WPM) * 60000);
 
 /** Divide el token en antes / letra focal / después (por puntos de código, no por unidades UTF-16). */
 function splitOrp(t: Token) {
@@ -37,11 +47,12 @@ function splitOrp(t: Token) {
 }
 
 export function Reader(p: Props) {
-  const { doc, tokens, startIndex, wpm, showGuides, pauseAtChapter, sessionMinutes, onSettings, onWpm, onProgress, onClose } = p;
+  const { doc, tokens, startIndex, settings, onSettings } = p;
+  const { wpm, showGuides, pauseAtChapter, sessionMinutes } = settings;
   const sections = useMemo(() => buildSections(doc, tokens), [doc, tokens]);
   const chapterStarts = useMemo(() => new Set(sections.filter((s) => s.chapter).map((s) => s.start)), [sections]);
 
-  // Paradas: fin de capítulo (si está activo) y fin de sesión (al cerrar la oración en curso).
+  // Paradas del RSVP: fin de capítulo (si está activo) y fin de sesión (al cerrar la oración en curso).
   const stopReason = useRef<Stop | null>(null);
   const session = useRef({ ms: 0, word: startIndex });
   const optsRef = useRef({ pauseAtChapter, sessionMinutes });
@@ -68,20 +79,38 @@ export function Reader(p: Props) {
   playedRef.current = clock.playedMs;
   const { index, playing, finished } = clock;
   const token = tokens[index];
-  const [view, setView] = useState<View>('rsvp');
+  const [mode, setMode] = useState<OpenMode>(p.initialMode);
+  const [drawer, setDrawer] = useState<Drawer>(null);
   const [stop, setStop] = useState<Stop | null>(null);
   const [started, setStarted] = useState(false);
-  const [page, setPage] = useState<[number, number] | null>(null);
+  const [chrome, setChrome] = useState(true);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [sel, setSel] = useState<Selection | null>(null);
+  const [flash, setFlash] = useState<number | null>(null);
+  const [searchSeed, setSearchSeed] = useState('');
+  const turnRef = useRef<((dir: -1 | 1) => void) | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const progressRef = useRef(onProgress);
-  progressRef.current = onProgress;
   const indexRef = useRef(index);
   indexRef.current = index;
   const chapter = chapterAt(sections, index);
   const here = sectionAt(sections, index);
-  const save = () => progressRef.current(indexRef.current, chapterAt(sections, indexRef.current)?.title);
 
-  // Posición persistente: al pausar, cada 5 s leyendo, al ocultar y al salir (RF-17).
+  useEffect(() => { listMarks(p.bookId).then(setMarks).catch(() => {}); }, [p.bookId]);
+
+  const progressRef = useRef(p.onProgress);
+  progressRef.current = p.onProgress;
+  const save = useCallback(() => {
+    const i = indexRef.current;
+    const ch = chapterAt(sections, i);
+    progressRef.current({
+      word: tokens[i]?.word ?? 0,
+      fraction: tokens.length > 1 ? i / (tokens.length - 1) : 1,
+      section: ch?.title,
+      chapterLeft: ch ? Math.max(0, (tokens[ch.end - 1]?.word ?? 0) - (tokens[i]?.word ?? 0)) : undefined,
+    });
+  }, [sections, tokens]);
+
+  // Posición persistente: al pausar, cada 5 s leyendo, al pasar de página, al ocultar y al salir (RF-17).
   useEffect(() => {
     if (playing) return;
     save();
@@ -91,16 +120,12 @@ export function Reader(p: Props) {
     if (!playing) return;
     const id = setInterval(save, 5000);
     return () => clearInterval(id);
-  }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playing, save]);
   useEffect(() => {
     window.addEventListener('pagehide', save);
     return () => window.removeEventListener('pagehide', save);
-  }); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Al abrir la página completa, llevarla a la palabra marcada.
-  useEffect(() => {
-    if (view === 'page') document.querySelector('.page .w.here')?.scrollIntoView({ block: 'center' });
-  }, [view, page]);
+  }, [save]);
+  const pageSave = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const remainingMs = useMemo(() => {
     let ms = 0;
@@ -110,43 +135,90 @@ export function Reader(p: Props) {
 
   const play = () => {
     setStop(null);
-    setView('rsvp');
+    setMode('rsvp');
+    setDrawer(null);
     setStarted(true);
     if (!started || stop?.kind === 'session') session.current = { ms: clock.playedMs.current, word: indexRef.current };
     clock.play();
   };
-  const close = () => { save(); onClose(); };
+  const close = () => { clock.pause(); save(); p.onClose(); };
   const toggle = () => (playing ? clock.pause() : play());
-  const goTo = (i: number, then: View = 'rsvp') => {
+  /** Ir a un token (índice, búsqueda, nota): en página lo marca; en RSVP queda listo para seguir. */
+  const goTo = (i: number, mark = false) => {
     clock.pause();
     clock.seek(i);
     setStop(null);
     setStarted(true);
-    setView(then);
+    setSel(null);
+    if (window.innerWidth < 900) setDrawer(null);
+    if (mark) setFlash(i);
   };
+  const toPage = (i = index) => { goTo(i); setMode('page'); setDrawer(null); };
   const step = (dir: -1 | 1) => { setStop(null); clock.seek(sentenceStart(tokens, index, dir)); };
-  const setWpm = (v: number) => onWpm(Math.max(WPM_MIN, Math.min(WPM_MAX, v)));
+  const setWpm = (v: number) => onSettings({ wpm: Math.max(WPM_MIN, Math.min(WPM_MAX, v)) });
   const fullscreen = () =>
     document.fullscreenElement ? document.exitFullscreen() : stageRef.current?.closest('.reader')?.requestFullscreen();
+  const openDrawer = (d: Exclude<Drawer, null>) => { clock.pause(); setSel(null); setDrawer((cur) => (cur === d ? null : d)); };
 
-  const openPage = (around = index) => {
-    clock.pause();
-    const ch = chapterAt(sections, around);
-    if (ch && ch.end - ch.start <= PAGE_MAX) setPage([ch.start, ch.end]);
-    else {
-      const a = blockStart(tokens, Math.max(0, around - PAGE_MAX / 3));
-      setPage([a, Math.min(tokens.length, a + PAGE_MAX)]);
-    }
-    setView('page');
+  const seekRef = useRef(clock.seek);
+  seekRef.current = clock.seek;
+  const onPosition = useCallback((i: number) => {
+    if (indexRef.current !== i) seekRef.current(i);
+  }, []);
+  // Cualquier cambio de lugar sin reproducir (pasar página, índice, búsqueda, nota, barra) se guarda.
+  useEffect(() => {
+    if (playing) return;
+    clearTimeout(pageSave.current);
+    pageSave.current = setTimeout(save, 700);
+    return () => clearTimeout(pageSave.current);
+  }, [index, playing, save]);
+
+  // Subrayados: se guardan por palabra, así sobreviven a cualquier ajuste.
+  const saveMark = async (color: MarkColor, note?: string) => {
+    if (!sel) return;
+    const m: Mark = sel.mark ? { ...sel.mark, color, note } : {
+      id: crypto.randomUUID(), bookId: p.bookId, start: tokens[sel.start].word,
+      end: tokens[sel.end].word + tokens[sel.end].text.split(/\s+/).length - 1, color, note,
+      text: tokens.slice(sel.start, sel.end + 1).map((t) => t.text).join(' '), section: chapterAt(sections, sel.start)?.title,
+      createdAt: Date.now(),
+    };
+    await putMark(m).catch(() => {});
+    setMarks((list) => [...list.filter((x) => x.id !== m.id), m].sort((a, b) => a.start - b.start));
+    window.getSelection()?.removeAllRanges();
+    setSel(null);
   };
+  const removeMark = async () => {
+    if (!sel?.mark) return;
+    await deleteMark(sel.mark.id).catch(() => {});
+    setMarks((list) => list.filter((x) => x.id !== sel.mark!.id));
+    setSel(null);
+  };
+  const exportMarks = () => platform.saveFile(
+    `subrayados_${markdownName(doc.title)}`, new TextEncoder().encode(marksToMarkdown(doc.title, doc.author, marks)), 'text/markdown',
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Con foco en un control, el control manda (S-31): no duplicar la acción.
-      const onControl = e.target instanceof Element && e.target.closest('input, select, textarea, button, .panel');
+      const onControl = e.target instanceof Element && e.target.closest('input, select, textarea, button, .panel, .drawer, .selmenu');
       if (onControl && e.key !== 'Escape') return;
-      if (view !== 'rsvp' && e.key !== 'Escape') return;
-      const keys: Record<string, () => void> = {
+      const common: Record<string, () => void> = {
+        i: () => openDrawer('index'),
+        b: () => openDrawer('search'),
+        n: () => openDrawer('notes'),
+        f: fullscreen,
+        Escape: () => (sel ? setSel(null) : drawer ? setDrawer(null) : mode === 'rsvp' && playing ? clock.pause() : close()),
+      };
+      const keys: Record<string, () => void> = mode === 'page' ? {
+        ...common,
+        ArrowLeft: () => turnRef.current?.(-1),
+        ArrowRight: () => turnRef.current?.(1),
+        PageUp: () => turnRef.current?.(-1),
+        PageDown: () => turnRef.current?.(1),
+        ' ': () => turnRef.current?.(e.shiftKey ? -1 : 1),
+        r: play,
+      } : {
+        ...common,
         ' ': toggle,
         ArrowLeft: () => step(-1),
         ArrowRight: () => step(1),
@@ -154,10 +226,7 @@ export function Reader(p: Props) {
         '+': () => setWpm(wpm + 25),
         ArrowDown: () => setWpm(wpm - 25),
         '-': () => setWpm(wpm - 25),
-        f: fullscreen,
-        i: () => { clock.pause(); setView('index'); },
-        p: () => openPage(),
-        Escape: () => (view !== 'rsvp' ? setView('rsvp') : playing ? clock.pause() : close()),
+        p: () => toPage(),
       };
       const action = keys[e.key];
       if (action) { e.preventDefault(); action(); }
@@ -166,18 +235,27 @@ export function Reader(p: Props) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (finished) {
+  const theme = PAGE_THEMES[settings.pageTheme];
+  const pageStyle = {
+    '--page-font': FONTS[settings.pageFont].css,
+    '--page-size': `${settings.pageSize}px`,
+    '--page-leading': settings.pageLeading,
+    ...(theme.background ? { '--page-bg': theme.background, '--page-text': theme.text, '--rsvp-accent': accentOn(theme.background) } : {}),
+  } as React.CSSProperties;
+
+  if (finished && mode === 'rsvp') {
     const minutes = clock.playedMs.current / 60000;
     return (
       <section className="reader-end" aria-live="polite">
         <h2>Terminaste «{doc.title}»</h2>
         <p>
           {doc.wordCount.toLocaleString('es-MX')} palabras · {fmtMin(clock.playedMs.current)} de lectura
-          {minutes > 0.05 && <> · {Math.round(doc.wordCount / minutes).toLocaleString('es-MX')} ppm promedio</>}
+          {minutes > 0.05 && <> · {Math.round(doc.wordCount / minutes).toLocaleString('es-MX')} palabras por minuto en promedio</>}
         </p>
         <div className="row">
           <button className="primary" onClick={() => { clock.seek(0); play(); }}>Releer</button>
-          <button onClick={close}>Volver al explorador</button>
+          <button onClick={() => setDrawer('notes')}>Ver mis subrayados</button>
+          <button onClick={close}>Volver a la biblioteca</button>
         </div>
       </section>
     );
@@ -185,88 +263,107 @@ export function Reader(p: Props) {
 
   const header = (
     <header className="reader-bar">
-      <button onClick={close} aria-label="Volver al explorador">← Explorador</button>
+      <button className="ghost" onClick={close} aria-label="Volver a la biblioteca" title="Biblioteca (Esc)"><Icon name="back" /> <span className="hide-sm">Biblioteca</span></button>
       <div className="reader-where">
         <h1 className="reader-title" title={doc.title}>{doc.title}</h1>
         {chapter && <span className="muted" title={here?.title}>{here && here !== chapter ? `${chapter.title} · ${here.title}` : chapter.title}</span>}
       </div>
-      <div className="row tight">
-        {sections.length > 0 && (
-          <button className={view === 'index' ? 'primary' : ''} onClick={() => (view === 'index' ? setView('rsvp') : (clock.pause(), setView('index')))} title="Índice (I)">
-            Índice
-          </button>
-        )}
-        <button className={view === 'page' ? 'primary' : ''} onClick={() => (view === 'page' ? setView('rsvp') : openPage())} title="Página completa (P)">
-          Página
+      <div className="row tight reader-tools">
+        <div className="segmented mode" role="radiogroup" aria-label="Modo de lectura">
+          <button role="radio" aria-checked={mode === 'page'} onClick={() => toPage()} title="Página (P)" aria-label="Página"><Icon name="book" /> <span className="hide-sm">Página</span></button>
+          <button role="radio" aria-checked={mode === 'rsvp'} onClick={() => { setMode('rsvp'); setDrawer(null); setSel(null); }} title="RSVP (R)" aria-label="RSVP, palabra por palabra"><Icon name="bolt" /> <span className="hide-sm">RSVP</span></button>
+        </div>
+        {sections.length > 0 && <button className="ghost" aria-pressed={drawer === 'index'} onClick={() => openDrawer('index')} title="Índice (I)" aria-label="Índice"><Icon name="toc" /></button>}
+        <button className="ghost" aria-pressed={drawer === 'search'} onClick={() => { setSearchSeed(''); openDrawer('search'); }} title="Buscar (B)" aria-label="Buscar en el libro"><Icon name="search" /></button>
+        <button className="ghost" aria-pressed={drawer === 'notes'} onClick={() => openDrawer('notes')} title="Subrayados y notas (N)" aria-label="Subrayados y notas">
+          <Icon name="notes" />{marks.length > 0 && <span className="badge">{marks.length}</span>}
         </button>
+        <button className="ghost" aria-pressed={drawer === 'type'} onClick={() => openDrawer('type')} title="Letra y página" aria-label="Letra y página"><Icon name="type" /></button>
+        <button className="ghost" onClick={p.onSaveMarkdown} title="Guardar el libro como Markdown" aria-label="Guardar como Markdown"><Icon name="download" /></button>
       </div>
     </header>
   );
 
-  if (view === 'index') {
-    return (
-      <section className="reader">
-        {header}
-        <nav className="toc" aria-label="Índice del documento">
-          <ol>
-            {sections.map((s, i) => {
-              const current = s === here;
-              return (
-                <li key={i} className={`lvl${Math.min(s.level, 3)}${s.front ? ' front' : ''}${current ? ' current' : ''}`}>
-                  <button className="ghost" onClick={() => goTo(s.start)} aria-current={current ? 'true' : undefined}>
-                    <span>{s.title}</span>
-                    <span className="muted">
-                      {s.front ? 'preliminares · ' : ''}{fmtMin(spanMs(tokens, s.start, s.end, wpm))}
-                      {index >= s.start && index < s.end ? ' · aquí vas' : index >= s.end ? ' · leído' : ''}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-      </section>
-    );
-  }
-
-  if (view === 'page' && page) {
-    const [a, b] = page;
-    const byBlock: [number, [Token, number][]][] = [];
-    for (let i = a; i < b; i++) {
-      const t = tokens[i];
-      const last = byBlock[byBlock.length - 1];
-      if (last && last[0] === t.blockIndex) last[1].push([t, i]);
-      else byBlock.push([t.blockIndex, [[t, i]]]);
-    }
-    const ch = chapterAt(sections, a);
-    const chIdx = ch ? sections.indexOf(ch) : -1;
-    const prevCh = sections.slice(0, Math.max(0, chIdx)).reverse().find((s) => s.chapter);
-    const prevPage = a > 0 ? (prevCh && ch && a === ch.start ? prevCh.start : Math.max(0, a - PAGE_MAX)) : null;
-    const nextPage = b < tokens.length ? b : null;
-    return (
-      <section className="reader">
-        {header}
-        <article className="page" aria-label="Página completa">
-          <p className="muted page-hint">Toca cualquier palabra para empezar a leer desde ahí.</p>
-          {byBlock.map(([bi, list]) => {
-            const block = doc.blocks[bi];
-            const words = list.map(([t, i]) => (
-              <Fragment key={i}>
-                <span className={`w${i === index ? ' here' : ''}`} onClick={() => goTo(i)} role="button" tabIndex={-1}>{t.text}</span>{' '}
-              </Fragment>
-            ));
-            return block.kind === 'heading' ? <h2 key={bi} className={`page-h lvl${Math.min(block.level ?? 1, 3)}`}>{words}</h2>
-              : block.kind === 'code' ? <pre key={bi}>{words}</pre>
-              : <p key={bi} className={block.kind}>{words}</p>;
+  const drawerEl = drawer === 'index' ? (
+    <aside className="drawer" aria-label="Índice del documento">
+      <header className="row between">
+        <h2>Índice</h2>
+        <button className="ghost" onClick={() => setDrawer(null)} aria-label="Cerrar"><Icon name="close" /></button>
+      </header>
+      <nav className="toc">
+        <ol>
+          {sections.map((s, i) => {
+            const current = s === here;
+            return (
+              <li key={i} className={`lvl${Math.min(s.level, 3)}${s.front ? ' front' : ''}${current ? ' current' : ''}`}>
+                <button className="ghost" onClick={() => goTo(s.start)} aria-current={current ? 'true' : undefined}>
+                  <span>{s.title}</span>
+                  <span className="muted">
+                    {s.front ? 'preliminares · ' : ''}{mode === 'page' ? wordsMin((tokens[s.end - 1]?.word ?? 0) - (tokens[s.start]?.word ?? 0)) : fmtMin(spanMs(tokens, s.start, s.end, wpm))}
+                    {index >= s.start && index < s.end ? ' · aquí vas' : index >= s.end ? ' · leído' : ''}
+                  </span>
+                </button>
+              </li>
+            );
           })}
-        </article>
-        <footer className="controls">
-          <div className="row">
-            <button disabled={prevPage === null} onClick={() => prevPage !== null && openPage(prevPage)}>← Anterior</button>
-            <button className="primary" onClick={play}>Leer desde lo marcado</button>
-            <button disabled={nextPage === null} onClick={() => nextPage !== null && openPage(nextPage)}>Siguiente →</button>
-          </div>
+        </ol>
+      </nav>
+    </aside>
+  ) : drawer === 'search' ? (
+    <SearchPanel tokens={tokens} sections={sections} initial={searchSeed} onGo={(i) => { goTo(i, true); setMode('page'); }} onClose={() => setDrawer(null)} />
+  ) : drawer === 'notes' ? (
+    <NotesPanel marks={marks} title={doc.title} onGo={(m) => { goTo(tokens.findIndex((t) => t.word >= m.start), true); setMode('page'); }} onExport={exportMarks} onClose={() => setDrawer(null)} />
+  ) : drawer === 'type' ? (
+    <TypePanel settings={settings} onChange={onSettings} onMore={p.onOpenSettings} onClose={() => setDrawer(null)} />
+  ) : null;
+
+  if (mode === 'page') {
+    const ch = chapter;
+    const chLeft = ch ? (tokens[ch.end - 1]?.word ?? 0) - (token?.word ?? 0) : 0;
+    const bookLeft = (tokens[tokens.length - 1]?.word ?? 0) - (token?.word ?? 0);
+    const footer = settings.pageFooter === 'capitulo' && ch ? `${wordsMin(chLeft)} para terminar el capítulo`
+      : settings.pageFooter === 'pct' ? `${pct(index, tokens.length)} del libro`
+      : `${wordsMin(bookLeft)} para terminar el libro`;
+    const nextFooter = { capitulo: 'libro', libro: 'pct', pct: 'capitulo' } as const;
+    return (
+      <section className={`reader page-mode${chrome ? '' : ' immersive'}${theme.background ? ' themed' : ''}`} style={pageStyle}>
+        {header}
+        <div className="reader-body">
+          <PagedView
+            doc={doc}
+            tokens={tokens}
+            sections={sections}
+            index={index}
+            marks={marks}
+            flash={flash}
+            margin={settings.pageMargin}
+            typeKey={`${settings.pageFont}:${settings.pageSize}:${settings.pageLeading}`}
+            turnRef={turnRef}
+            onPosition={onPosition}
+            onSelect={setSel}
+            onToggleChrome={() => setChrome((v) => !v)}
+          />
+          {drawerEl}
+        </div>
+        <footer className="page-foot">
+          <button className="ghost" onClick={() => turnRef.current?.(-1)} aria-label="Página anterior"><Icon name="back" /></button>
+          <button className="ghost foot-info" onClick={() => onSettings({ pageFooter: nextFooter[settings.pageFooter] })} title="Toca para cambiar lo que se muestra">
+            {footer}
+          </button>
+          <button className="ghost" onClick={play} title="Seguir en RSVP desde esta página (R)" aria-label="Leer en RSVP desde esta página"><Icon name="bolt" /> <span className="hide-sm">Leer en RSVP</span></button>
+          <button className="ghost" onClick={() => turnRef.current?.(1)} aria-label="Página siguiente"><Icon name="forward" /></button>
         </footer>
+        {sel && (
+          <SelectionMenu
+            sel={sel}
+            tokens={tokens}
+            onMark={saveMark}
+            onDelete={removeMark}
+            onSearch={(text) => { setSel(null); setSearchSeed(text); setDrawer('search'); }}
+            onReadHere={() => { clock.seek(sel.start); setSel(null); play(); }}
+            onClose={() => { window.getSelection()?.removeAllRanges(); setSel(null); }}
+          />
+        )}
       </section>
     );
   }
@@ -281,9 +378,10 @@ export function Reader(p: Props) {
   const at = blockTokens.findIndex(([, i]) => i === index);
 
   return (
-    <section className="reader">
+    // El mismo libro conserva su fondo de página también en RSVP.
+    <section className={`reader${theme.background ? ' themed' : ''}`} style={pageStyle}>
       {header}
-
+      <div className="reader-body">
       <div
         ref={stageRef}
         className={`stage${showGuides ? ' guides' : ''}`}
@@ -294,18 +392,18 @@ export function Reader(p: Props) {
       >
         {fresh ? (
           <div className="stage-intro" onClick={(e) => e.stopPropagation()}>
-            <p>{doc.wordCount.toLocaleString('es-MX')} palabras · {fmtMin(remainingMs)} a {wpm} ppm</p>
+            <p>{doc.wordCount.toLocaleString('es-MX')} palabras · {fmtMin(remainingMs)} a {wpm} palabras por minuto</p>
             <div className="row center">
               <button className="primary" onClick={play}>Empezar</button>
               {skipTo && <button onClick={() => { clock.seek(skipTo.start); play(); }}>Saltar preliminares: «{skipTo.title}»</button>}
-              {sections.length > 0 && <button onClick={() => setView('index')}>Elegir capítulo</button>}
+              {sections.length > 0 && <button onClick={() => setDrawer('index')}>Elegir capítulo</button>}
             </div>
             <p className="muted">Espacio o toca para empezar</p>
           </div>
         ) : resuming ? (
           <div className="rcard" onClick={(e) => e.stopPropagation()}>
             <h2>Retomas donde te quedaste</h2>
-            <p>{chapter ? <>«{chapter.title}» · </> : null}{pct(index, tokens.length)} del documento · quedan {fmtMin(remainingMs)}</p>
+            <p>{chapter ? <>«{chapter.title}» · </> : null}{pct(index, tokens.length)} del libro · quedan {fmtMin(remainingMs)}</p>
             {block && (
               <p className="quote">
                 …{blockTokens.slice(Math.max(0, at - 12), Math.max(0, at - 12) + 30).map(([t, i]) => (
@@ -315,8 +413,8 @@ export function Reader(p: Props) {
             )}
             <div className="row center">
               <button className="primary" onClick={play}>Seguir leyendo</button>
-              <button onClick={() => openPage()}>Ver la página</button>
-              {sections.length > 0 && <button onClick={() => setView('index')}>Elegir capítulo</button>}
+              <button onClick={() => toPage()}>Ver la página</button>
+              {sections.length > 0 && <button onClick={() => setDrawer('index')}>Elegir capítulo</button>}
               <button className="ghost" onClick={() => goTo(0)}>Desde el principio</button>
             </div>
           </div>
@@ -336,7 +434,7 @@ export function Reader(p: Props) {
               <button className="primary" onClick={play}>
                 Seguir{stop.next ? <>: «{stop.next.title}» · {fmtMin(spanMs(tokens, stop.next.start, stop.next.end, wpm))}</> : null}
               </button>
-              <button onClick={() => openPage(stop.done.start)}>Repasar en página</button>
+              <button onClick={() => toPage(stop.done.start)}>Repasar en página</button>
               <button className="ghost" onClick={close}>Terminar por hoy</button>
             </div>
           </div>
@@ -347,13 +445,17 @@ export function Reader(p: Props) {
             <p>{stop.words.toLocaleString('es-MX')} palabras{chapter ? <> · vas en «{chapter.title}»</> : null}. Tu lugar queda guardado.</p>
             <div className="row">
               <button className="primary" onClick={play}>Seguir {sessionMinutes} min más</button>
-              <button onClick={() => openPage()}>Ver la página</button>
+              <button onClick={() => toPage()}>Ver la página</button>
               <button className="ghost" onClick={close}>Terminar por hoy</button>
             </div>
           </div>
         )}
         {!stop && !playing && started && block && (
-          <div className="context" onClick={(e) => e.stopPropagation()}>
+          <div className="context" onClick={(e) => e.stopPropagation()} ref={(el) => {
+            // En un párrafo largo, la palabra marcada puede quedar fuera de la vista: se centra.
+            const m = el?.querySelector('mark');
+            if (el && m) el.scrollTop = Math.max(0, m.offsetTop - el.clientHeight / 2);
+          }}>
             <p>
               {blockTokens.map(([t, i]) => (
                 <span key={i} className="w" onClick={() => clock.seek(i)}>{i === index ? <mark>{t.text}</mark> : t.text} </span>
@@ -363,21 +465,23 @@ export function Reader(p: Props) {
               <button onClick={() => step(-1)}>Oración anterior</button>
               <button className="primary" onClick={play}>Seguir</button>
               <button onClick={() => step(1)}>Oración siguiente</button>
-              <button onClick={() => openPage()}>Ver página</button>
+              <button onClick={() => toPage()}>Ver página</button>
             </div>
           </div>
         )}
       </div>
+      {drawerEl}
+      </div>
 
       <footer className="controls">
         <div className="row">
-          <button onClick={() => step(-1)} aria-label="Oración anterior" title="Oración anterior (←)">⏮</button>
+          <button onClick={() => step(-1)} aria-label="Oración anterior" title="Oración anterior (←)"><Icon name="prev" /></button>
           <button className="primary play" onClick={toggle} aria-label={playing ? 'Pausar' : 'Reproducir'} title="Espacio">
-            {playing ? '❚❚' : '▶'}
+            <Icon name={playing ? 'pause' : 'play'} size={22} />
           </button>
-          <button onClick={() => step(1)} aria-label="Oración siguiente" title="Oración siguiente (→)">⏭</button>
+          <button onClick={() => step(1)} aria-label="Oración siguiente" title="Oración siguiente (→)"><Icon name="next" /></button>
           <label className="wpm">
-            <span>{wpm} ppm</span>
+            <span>{wpm} por min</span>
             <input type="range" min={WPM_MIN} max={WPM_MAX} step={25} value={wpm} onChange={(e) => setWpm(Number(e.target.value))} aria-label="Velocidad en palabras por minuto" />
           </label>
           <select
@@ -389,7 +493,7 @@ export function Reader(p: Props) {
           >
             {SESSION_OPTIONS.map((m) => <option key={m} value={m}>{m ? `Sesión: ${m} min` : 'Sesión: libre'}</option>)}
           </select>
-          <button onClick={fullscreen} aria-label="Pantalla completa" title="Pantalla completa (F)">⛶</button>
+          <button onClick={fullscreen} aria-label="Pantalla completa" title="Pantalla completa (F)"><Icon name="expand" /></button>
         </div>
         <label className="progress">
           <input

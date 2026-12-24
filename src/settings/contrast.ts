@@ -64,6 +64,12 @@ export interface AutoColors {
 export const TARGET = 7;
 export const ACCENT_TARGET = 4.5;
 
+/** Acento de marca que se lee sobre un fondo dado (fondos de página: blanco, sepia, gris, negro). */
+export function accentOn(background: string): string {
+  const toward = contrastRatio('#000000', background) > contrastRatio('#ffffff', background) ? 0 : 1;
+  return hsl(14, 0.85, fit(14, 0.85, 0.5, toward, background, ACCENT_TARGET));
+}
+
 /**
  * Fondo automático para un color de texto. Preferencia: fondo con el tono del texto, apagado y cerca del
  * extremo opuesto. Si ni el negro ni el blanco puros alcanzan 7:1 (grises y rojos medios), se ajusta la
