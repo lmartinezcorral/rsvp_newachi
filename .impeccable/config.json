@@ -11,6 +11,12 @@
         ],
         "createdAt": "2026-12-23T03:46:28.313Z",
         "reason": "Iron Man: fixture de prueba del parser HTML (U-03), nunca se muestra; copia de la documentación de Muse"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sans",
+        "createdAt": "2026-12-24T04:03:54.137Z",
+        "reason": "Clave 'sans' de FONTS = «Sans (sistema)», documentada en DESIGN.md; no es una fuente nueva"
       }
     ]
   }
