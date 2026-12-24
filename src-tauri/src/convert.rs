@@ -50,6 +50,8 @@ fn known(name: &str) -> Option<PathBuf> {
         let pf = PathBuf::from(pf);
         dirs.push(pf.join("Calibre2"));
         dirs.push(pf.join("LibreOffice").join("program"));
+        // Git para Windows trae pdftotext (poppler) en su mingw64.
+        dirs.push(pf.join("Git").join("mingw64").join("bin"));
     }
     if let Some(pf) = std::env::var_os("ProgramFiles(x86)") {
         dirs.push(PathBuf::from(pf).join("Calibre2"));
