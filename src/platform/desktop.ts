@@ -1,13 +1,14 @@
 // Implementación de escritorio (Tauri 2). Único archivo que importa @tauri-apps/* (RNF-10).
 // Alcance de fs: solo lo elegido en el diálogo o soltado en la ventana (lo añade el propio plugin),
 // persistido entre sesiones por tauri-plugin-persisted-scope (07 §6).
+import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { open } from '@tauri-apps/plugin-dialog';
+import { open, save } from '@tauri-apps/plugin-dialog';
 import { readDir, readFile, stat } from '@tauri-apps/plugin-fs';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { buildTree, MAX_DEPTH, MAX_FILES } from './tree';
-import { PermissionError, type PickedFile, type PickedFolder, type PlatformAdapter } from './types';
+import { PermissionError, type PickedFile, type PickedFolder, type PlatformAdapter, type Tools } from './types';
 
 const sepOf = (p: string) => (p.includes('\\') ? '\\' : '/');
 const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
@@ -91,6 +92,36 @@ export const desktop: PlatformAdapter = {
     });
     return () => { unlisten.then((f) => f()); };
   },
+
+  async saveFile(name, data) {
+    const ext = name.split('.').pop() ?? '';
+    const path = await save({ defaultPath: name, filters: ext ? [{ name: ext.toUpperCase(), extensions: [ext] }] : [] });
+    if (!path) return false;
+    // Bytes crudos por IPC; Rust solo escribe en rutas que el diálogo acaba de autorizar.
+    await invoke('save_file', data, { headers: { path: encodeURIComponent(path) } });
+    return true;
+  },
+
+  // Conversión local: comandos de Rust (src-tauri/src/convert.rs), sin shell y solo sobre rutas elegidas.
+  tools: () => invoke<Tools>('tools_info'),
+  convertExternal: (path, engine) => invoke<string>('convert_external', { path, engine }),
+  async toReadable(path, engine) {
+    const data = await invoke<ArrayBuffer>('to_readable', { path, engine });
+    const stem = baseName(path).replace(/\.[^.]+$/, '');
+    return { name: `${stem}.${engine === 'calibre' ? 'epub' : 'docx'}`, data };
+  },
+  async locateTool(kind) {
+    const names = { markitdown: 'markitdown', calibre: 'ebook-convert', libreoffice: 'soffice', pdftotext: 'pdftotext' };
+    const path = await open({ title: `Busca ${names[kind]}.exe`, filters: [{ name: names[kind], extensions: ['exe'] }] });
+    if (typeof path !== 'string') return null;
+    return invoke<Tools>('set_tool', { kind, path });
+  },
+  async pickOutputFolder() {
+    const dir = await open({ directory: true, title: 'Carpeta donde guardar los .md' });
+    return typeof dir === 'string' ? dir : null;
+  },
+  writeText: (dir, name, text) => invoke<'written' | 'exists'>('write_text', { dir, name, text }),
+  cancelExternal: () => invoke<void>('cancel_external'),
 
   async checkForUpdate() {
     pendingUpdate = await check();

@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Mínimo privilegio (07 §6): leer solo lo elegido o soltado, sin shell, sin red salvo el actualizador.",
+  "description": "Mínimo privilegio (07 §6): leer solo lo elegido o soltado, sin shell, sin red salvo el actualizador. La conversión local corre en comandos propios de Rust que solo aceptan rutas elegidas.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "dialog:allow-open",
+    "dialog:allow-save",
     "fs:allow-read-file",
     "fs:allow-read-dir",
     "fs:allow-stat",

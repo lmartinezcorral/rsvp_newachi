@@ -130,6 +130,14 @@ export const web: PlatformAdapter = {
     };
   },
 
+  async saveFile(name, data, mime) {
+    const url = URL.createObjectURL(new Blob([data as BlobPart], { type: mime }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  },
+
   async checkForUpdate() { return null; },
   async installUpdateAndRestart() {},
 };
