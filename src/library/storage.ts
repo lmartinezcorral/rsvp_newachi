@@ -1,6 +1,6 @@
 // Persistencia local: ajustes y biblioteca (solo metadatos, NUNCA el contenido de los archivos).
-// ponytail: localStorage (techo ~5 MB, la biblioteca pesa KB) → upgrade: IndexedDB si algún día se guarda contenido.
-import { DEFAULT_SETTINGS, FONTS, SESSION_OPTIONS, SIZE_MAX, SIZE_MIN, WPM_MAX, WPM_MIN, type Settings } from '../settings/defaults';
+// Ajustes en localStorage. La biblioteca vive en IndexedDB (db.ts); loadLibrary solo sirve para migrar.
+import { DEFAULT_SETTINGS, FONTS, LEADINGS, PAGE_MARGINS, PAGE_SIZE_MAX, PAGE_SIZE_MIN, PAGE_THEMES, SESSION_OPTIONS, SIZE_MAX, SIZE_MIN, WPM_MAX, WPM_MIN, type Settings } from '../settings/defaults';
 
 const SETTINGS_KEY = 'rsvp:settings:v1';
 const LIBRARY_KEY = 'rsvp:library:v1';
@@ -59,6 +59,12 @@ export function loadSettings(): Settings {
     latexEquations: s.latexEquations === 'raw' ? 'raw' : 'marker',
     pauseAtChapter: typeof s.pauseAtChapter === 'boolean' ? s.pauseAtChapter : d.pauseAtChapter,
     sessionMinutes: SESSION_OPTIONS.find((n) => n === s.sessionMinutes) ?? d.sessionMinutes,
+    pageFont: s.pageFont && s.pageFont in FONTS ? s.pageFont : d.pageFont,
+    pageSize: clamp(s.pageSize, PAGE_SIZE_MIN, PAGE_SIZE_MAX, d.pageSize),
+    pageMargin: s.pageMargin && s.pageMargin in PAGE_MARGINS ? s.pageMargin : d.pageMargin,
+    pageLeading: LEADINGS.find((n) => n === s.pageLeading) ?? d.pageLeading,
+    pageTheme: s.pageTheme && s.pageTheme in PAGE_THEMES ? s.pageTheme : d.pageTheme,
+    pageFooter: s.pageFooter === 'libro' || s.pageFooter === 'pct' ? s.pageFooter : 'capitulo',
   };
 }
 

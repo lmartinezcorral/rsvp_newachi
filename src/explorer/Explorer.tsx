@@ -1,22 +1,15 @@
 import { useMemo, useState } from 'react';
-import type { LibraryEntry } from '../library/storage';
+import { Icon } from '../app/Icon';
 import { isSupported } from '../parsers';
 import type { FolderNode, PickedFile, PickedFolder } from '../platform';
 
 interface Props {
-  canPickFolder: boolean;
-  folder: PickedFolder | null;
-  library: LibraryEntry[];
-  wpm: number;
-  onAddFiles(): void;
-  onAddFolder(): void;
+  folder: PickedFolder;
   onOpenFile(f: PickedFile): void;
-  onOpenRecent(e: LibraryEntry): void;
-  onRemoveRecent(id: string): void;
+  onClose(): void;
 }
 
 const fmtSize = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
-const fmtTime = (words: number, wpm: number) => `~${Math.max(1, Math.round(words / wpm))} min`;
 
 /** Filtra por nombre conservando los ancestros de lo que coincide. */
 function filterTree(node: FolderNode, q: string): FolderNode | null {
@@ -47,62 +40,26 @@ function Tree({ node, open, onOpenFile }: { node: FolderNode; open: boolean; onO
   );
 }
 
+/** Árbol de la carpeta abierta: elegir un archivo lo añade a la biblioteca y lo abre. */
 export function Explorer(p: Props) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
-  const shown = useMemo(() => (p.folder ? (q ? filterTree(p.folder.root, q) : p.folder.root) : null), [p.folder, q]);
+  const shown = useMemo(() => (q ? filterTree(p.folder.root, q) : p.folder.root), [p.folder, q]);
 
   return (
-    <section className="explorer">
-      <div className="hero">
-        <h1>Lee más rápido, sin mover los ojos</h1>
-        <p className="muted">
-          Abre un documento y las palabras pasan una a una por el centro. Tus archivos no salen de este equipo.
-        </p>
-        <div className="row">
-          <button className="primary" onClick={p.onAddFiles}>Añadir archivo</button>
-          {p.canPickFolder && <button onClick={p.onAddFolder}>Añadir carpeta</button>}
-        </div>
-        <p className="muted small">También puedes soltar archivos o carpetas en cualquier parte. Formatos: .tex, .md, .txt, .html, .xml y texto plano.</p>
+    <section className="folder card" aria-label={`Carpeta ${p.folder.root.name}`}>
+      <div className="row between">
+        <h2><Icon name="folder" /> {p.folder.root.name}</h2>
+        <span className="row tight">
+          <span className="muted">{p.folder.fileCount.toLocaleString('es-MX')} archivos</span>
+          <button className="ghost" onClick={p.onClose} aria-label="Cerrar carpeta"><Icon name="close" /></button>
+        </span>
       </div>
-
-      {p.folder && (
-        <div className="card">
-          <div className="row between">
-            <h2>{p.folder.root.name}</h2>
-            <span className="muted">{p.folder.fileCount.toLocaleString('es-MX')} archivos</span>
-          </div>
-          <input type="search" placeholder="Buscar por nombre" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar en la carpeta" />
-          {shown ? (
-            <ul className="tree">{shown.children!.map((c) => <Tree key={c.path + q} node={c} open={!!q} onOpenFile={p.onOpenFile} />)}</ul>
-          ) : (
-            <p className="muted">Nada coincide con «{query}».</p>
-          )}
-        </div>
-      )}
-
-      {p.library.length > 0 && (
-        <div className="card">
-          <h2>Recientes</h2>
-          <ul className="recents">
-            {p.library.map((e) => {
-              const pct = e.totalTokens ? Math.round((e.tokenIndex / Math.max(1, e.totalTokens - 1)) * 100) : 0;
-              return (
-                <li key={e.id} className="row between">
-                  <button className="file" onClick={() => p.onOpenRecent(e)}>
-                    <span className="name">{e.name}</span>
-                    <span className="muted">
-                      {pct >= 100 ? 'Terminado' : `${e.section ? `«${e.section}» · ` : ''}${pct}% · ${fmtTime(e.wordCount * (1 - pct / 100), p.wpm)} restantes`} ·{' '}
-                      {new Date(e.updatedAt).toLocaleDateString('es-MX')}
-                    </span>
-                    <progress value={pct} max={100} aria-label={`Avance ${pct}%`} />
-                  </button>
-                  <button className="ghost" onClick={() => p.onRemoveRecent(e.id)} aria-label={`Quitar ${e.name} de recientes`}>✕</button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+      <input type="search" placeholder="Buscar por nombre" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar en la carpeta" />
+      {shown ? (
+        <ul className="tree">{shown.children!.map((c) => <Tree key={c.path + q} node={c} open={!!q} onOpenFile={p.onOpenFile} />)}</ul>
+      ) : (
+        <p className="muted">Nada coincide con «{query}».</p>
       )}
     </section>
   );
