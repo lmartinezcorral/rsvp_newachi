@@ -12,13 +12,15 @@ export interface ParsedDocument {
   plainText: string;
   wordCount: number;
   sourceFormat: string;
+  author?: string;
+  cover?: Blob; // imagen de portada (EPUB); la biblioteca hace la miniatura
 }
 
 /** Arma el documento común a partir de bloques ya limpios. */
-const NOT_A_TITLE = /^(contenido|contenidos|[ií]ndice|tabla de contenidos?|sumario|contents|table of contents)\b/i;
+const NOT_A_TITLE = /^(contenido|contenidos|[ií]ndice|tabla de contenidos?|sumario|contents|table of contents|cover|cover page|portada|cubierta|title page|untitled)\b/i;
 /** «02_mindset_la_actitud_del_exito.md» → «mindset la actitud del exito». */
 const prettyName = (fileName: string) =>
-  fileName.replace(/\.[^.]+$/, '').replace(/^\d+[_\s-]+/, '').replace(/[_]+/g, ' ').trim() || fileName;
+  fileName.replace(/\.[^.]+$/, '').replace(/\s*\((z-library[^)]*|z-lib[^)]*)\)/gi, '').replace(/^\d+[_\s-]+/, '').replace(/[_]+/g, ' ').trim() || fileName;
 
 export function makeDocument(blocks: Block[], fileName: string, sourceFormat: string, title?: string): ParsedDocument {
   const clean = blocks
