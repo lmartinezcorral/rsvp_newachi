@@ -104,7 +104,7 @@ export function NotesPanel({ marks, title, onGo, onExport, onClose }: {
               <ul>
                 {list.map((m) => (
                   <li key={m.id}>
-                    <button className={`note-item hl-edge-${m.color}`} onClick={() => onGo(m)} title={`Ir a este subrayado en «${title}»`}>
+                    <button className="note-item" onClick={() => onGo(m)} title={`Ir a este subrayado en «${title}»`}>
                       <span className={`hl hl-${m.color}`}>{m.text}</span>
                       {m.note && <span className="note-text">{m.note}</span>}
                     </button>

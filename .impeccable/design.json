@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T00:00:00Z",
+  "title": "Design System: RSVP de newachi",
+  "extensions": {
+    "colorMeta": {
+      "rsvp-accent": { "role": "primary", "displayName": "Naranja coral de marca", "canonical": "hsl(14 85% L) con L ajustada a ≥4.5:1 contra el fondo", "tonalRamp": ["#4a1408", "#7a2410", "#b03618", "#e04a26", "#ff6b4a", "#ff8f75", "#ffb6a5", "#ffe0d8"] },
+      "rsvp-text": { "role": "neutral", "displayName": "Texto del lector (elegido por el usuario)", "canonical": "#e8e6e3", "tonalRamp": ["#262524", "#45443f", "#64625e", "#84827d", "#a4a29e", "#c4c2bf", "#e8e6e3", "#f5f4f2"] },
+      "rsvp-bg": { "role": "neutral", "displayName": "Fondo del lector (derivado del texto a 7:1)", "canonical": "#121212", "tonalRamp": ["#121212", "#1f1f1f", "#2d2d2d", "#3c3c3c", "#5a5a5a", "#8a8a8a", "#c4c4c4", "#f2f2f2"] },
+      "page-sepia-bg": { "role": "neutral", "displayName": "Papel sepia", "canonical": "#f3e9d2" },
+      "page-gris-bg": { "role": "neutral", "displayName": "Pizarra gris", "canonical": "#4a4a48" },
+      "hl-amarillo": { "role": "tertiary", "displayName": "Subrayado amarillo" },
+      "hl-verde": { "role": "tertiary", "displayName": "Subrayado verde" },
+      "hl-azul": { "role": "tertiary", "displayName": "Subrayado azul" },
+      "hl-rosa": { "role": "tertiary", "displayName": "Subrayado rosa" }
+    },
+    "derivedTokens": [
+      { "name": "--line", "value": "color-mix(in srgb, var(--rsvp-text) 18%, transparent)", "purpose": "Todos los bordes y divisores." },
+      { "name": "--soft", "value": "color-mix(in srgb, var(--rsvp-text) 6%, var(--rsvp-bg))", "purpose": "Relleno de controles y superficies suaves." },
+      { "name": "--muted", "value": "color-mix(in srgb, var(--rsvp-text) 72%, var(--rsvp-bg))", "purpose": "Metadatos y texto secundario." }
+    ],
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Un h1 por vista en Biblioteca vacía y Conversor." },
+      "headline": { "displayName": "Título del libro", "purpose": "Bloque «hoy» de la Biblioteca." },
+      "title": { "displayName": "Sección", "purpose": "Cabeceras de estante, cajón y tarjetas del lector." },
+      "body": { "displayName": "Cuerpo UI", "purpose": "Toda la interfaz, pila del sistema." },
+      "label": { "displayName": "Etiqueta", "purpose": "Metadatos, muestras, cabeceras de tabla." },
+      "brand": { "displayName": "Logotipo", "purpose": "Solo la marca RSVP, con la «V» en acento." },
+      "page-body": { "displayName": "Lectura en página", "purpose": "Columna de 20–34em, una o dos columnas; fuente, tamaño (14–34px) e interlineado del usuario." },
+      "rsvp-word": { "displayName": "Palabra RSVP", "purpose": "Palabra centrada con letra focal en acento, 24–96px." }
+    },
+    "shadows": [
+      { "name": "cover-rest", "value": "0 1px 0 var(--line), 0 4px 14px -10px rgb(0 0 0 / 0.6)", "purpose": "Portadas en el estante." },
+      { "name": "cover-hover", "value": "0 10px 24px -12px rgb(0 0 0 / 0.55)", "purpose": "Portada al pasar, con translateY(-2px)." },
+      { "name": "menu", "value": "0 16px 40px -16px rgb(0 0 0 / 0.6)", "purpose": "Menús emergentes." },
+      { "name": "selmenu", "value": "0 18px 40px -16px rgb(0 0 0 / 0.65)", "purpose": "Menú de subrayado sobre la selección." },
+      { "name": "sheet", "value": "0 -20px 40px -20px rgb(0 0 0 / 0.6)", "purpose": "Cajón como hoja inferior bajo 900px." }
+    ],
+    "focus": { "value": "outline: 3px solid var(--rsvp-accent); outline-offset: 2px", "purpose": "Foco visible en todo elemento." },
+    "motion": [
+      { "name": "cover-lift", "value": "160ms ease", "purpose": "Elevación de portada." },
+      { "name": "chrome-fade", "value": "opacity 200ms ease", "purpose": "Barra y pie en modo inmersivo." },
+      { "name": "page-turn", "value": "transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1)", "purpose": "Paso de página." },
+      { "name": "flash", "value": "background 600ms ease", "purpose": "Destello al saltar a una posición." },
+      { "name": "reduced", "value": "prefers-reduced-motion: sin transiciones ni animaciones", "purpose": "Obligatorio." }
+    ],
+    "breakpoints": [
+      { "name": "sheet", "value": "900px" },
+      { "name": "settings-sheet", "value": "760px" },
+      { "name": "hide-sm", "value": "720px" },
+      { "name": "tabs-wrap", "value": "640px" },
+      { "name": "reader-bar-wrap", "value": "560px" },
+      { "name": "one-column", "value": "520px" },
+      { "name": "touch", "value": "(pointer: coarse) → objetivos de 44px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Acción secundaria por defecto.",
+      "html": "<button class=\"ds-btn\">En página</button>",
+      "css": ".ds-btn { font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--rsvp-text, #e8e6e3); background: color-mix(in srgb, var(--rsvp-text, #e8e6e3) 6%, var(--rsvp-bg, #121212)); border: 1px solid color-mix(in srgb, var(--rsvp-text, #e8e6e3) 18%, transparent); border-radius: 0.5rem; padding: 0.5rem 0.9rem; min-height: 44px; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; } .ds-btn:hover { border-color: color-mix(in srgb, var(--rsvp-text, #e8e6e3) 72%, var(--rsvp-bg, #121212)); } .ds-btn:focus-visible { outline: 3px solid var(--rsvp-accent, #ff6b4a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Botón primario",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Una acción principal por grupo: texto invertido, nunca acento.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13 3L5 13.5h6L10 21l8-10.5h-6z\"/></svg>Leer 10 min</button>",
+      "css": ".ds-btn-primary { font: 600 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: var(--rsvp-text, #e8e6e3); color: var(--rsvp-bg, #121212); border: 1px solid var(--rsvp-text, #e8e6e3); border-radius: 0.5rem; padding: 0.5rem 0.9rem; min-height: 44px; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; } .ds-btn-primary:focus-visible { outline: 3px solid var(--rsvp-accent, #ff6b4a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Botón fantasma",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Herramientas de barra del lector; pulsado toma relleno suave.",
+      "html": "<button class=\"ds-btn-ghost\" aria-pressed=\"true\">Índice</button>",
+      "css": ".ds-btn-ghost { font: 16px/1.5 system-ui, sans-serif; color: var(--rsvp-text, #e8e6e3); background: transparent; border: 1px solid transparent; border-radius: 0.5rem; padding: 0.25rem 0.5rem; min-height: 36px; cursor: pointer; } .ds-btn-ghost[aria-pressed='true'] { background: color-mix(in srgb, var(--rsvp-text, #e8e6e3) 6%, var(--rsvp-bg, #121212)); border-color: color-mix(in srgb, var(--rsvp-text, #e8e6e3) 18%, transparent); } .ds-btn-ghost:focus-visible { outline: 3px solid var(--rsvp-accent, #ff6b4a); outline-offset: 2px; } @media (pointer: coarse) { .ds-btn-ghost { min-height: 44px; min-width: 44px; } }"
+    },
+    {
+      "name": "Búsqueda",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Campo con ícono; el foco lo lleva la etiqueta.",
+      "html": "<label class=\"ds-search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"><path d=\"M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20\"/></svg><input type=\"search\" placeholder=\"Buscar por título o autor\"></label>",
+      "css": ".ds-search { display: flex; align-items: center; gap: 0.5rem; border: 1px solid color-mix(in srgb, var(--rsvp-text, #e8e6e3) 18%, transparent); border-radius: 0.5rem; padding: 0 0.75rem; background: color-mix(in srgb, var(--rsvp-text, #e8e6e3) 6%, var(--rsvp-bg, #121212)); color: var(--rsvp-text, #e8e6e3); } .ds-search input { font: 16px/1.5 system-ui, sans-serif; color: inherit; border: 0; background: none; min-height: 42px; outline: none; width: 100%; } .ds-search:focus-within { outline: 3px solid var(--rsvp-accent, #ff6b4a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Pestañas",
+      "kind": "nav",
+      "refersTo": "button",
+      "description": "Navegación de la barra superior.",
+      "html": "<nav class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">Biblioteca</button><button role=\"tab\" aria-selected=\"false\">Convertir</button></nav>",
+      "css": ".ds-tabs { display: flex; gap: 0.25rem; } .ds-tabs button { font: 16px/1.5 system-ui, sans-serif; color: var(--rsvp-text, #e8e6e3); background: none; border: 1px solid transparent; border-radius: 0.5rem; padding: 0.5rem 0.9rem; min-height: 44px; cursor: pointer; } .ds-tabs button[aria-selected='true'] { border-color: color-mix(in srgb, var(--rsvp-text, #e8e6e3) 18%, transparent); background: color-mix(in srgb, var(--rsvp-text, #e8e6e3) 6%, var(--rsvp-bg, #121212)); font-weight: 600; } .ds-tabs button:focus-visible { outline: 3px solid var(--rsvp-accent, #ff6b4a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Chip de estado",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Estado de un trabajo de conversión.",
+      "html": "<span class=\"ds-chip ds-chip-work\">Trabajando</span> <span class=\"ds-chip ds-chip-done\">Listo</span>",
+      "css": ".ds-chip { display: inline-block; font: 600 0.78rem/1.4 system-ui, sans-serif; padding: 0.1rem 0.5rem; border-radius: 1rem; border: 1px solid color-mix(in srgb, var(--rsvp-text, #e8e6e3) 18%, transparent); color: var(--rsvp-text, #e8e6e3); } .ds-chip-work { border-color: var(--rsvp-accent, #ff6b4a); color: var(--rsvp-accent, #ff6b4a); } .ds-chip-done { background: var(--rsvp-text, #e8e6e3); color: var(--rsvp-bg, #121212); border-color: var(--rsvp-text, #e8e6e3); }"
+    },
+    {
+      "name": "Tarjeta de pausa",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Tarjeta centrada del lector: retomar, pausa para pensar, fin de sesión.",
+      "html": "<div class=\"ds-rcard\"><h2>Retomas donde te quedaste</h2><p>Sigues en «Capítulo 3» · 6 min para terminar el capítulo</p></div>",
+      "css": ".ds-rcard { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; text-align: center; padding: 1.25rem 1.5rem; display: grid; gap: 0.6rem; background: var(--rsvp-bg, #121212); color: var(--rsvp-text, #e8e6e3); border: 1px solid color-mix(in srgb, var(--rsvp-text, #e8e6e3) 18%, transparent); border-radius: 0.75rem; } .ds-rcard h2 { margin: 0; font-size: 1.25rem; line-height: 1.2; } .ds-rcard p { margin: 0; color: color-mix(in srgb, var(--rsvp-text, #e8e6e3) 72%, var(--rsvp-bg, #121212)); }"
+    },
+    {
+      "name": "Palabra RSVP",
+      "kind": "custom",
+      "refersTo": "rsvp-word",
+      "description": "Letra focal en la columna central, siempre en la misma X.",
+      "html": "<div class=\"ds-word\"><span class=\"b\">lec</span><span class=\"f\">t</span><span class=\"a\">ura</span></div>",
+      "css": ".ds-word { display: grid; grid-template-columns: 1fr auto 1fr; width: 100%; font: 56px/1 system-ui, sans-serif; color: var(--rsvp-text, #e8e6e3); white-space: pre; } .ds-word .b { text-align: right; } .ds-word .f { color: var(--rsvp-accent, #ff6b4a); font-weight: 700; } .ds-word .a { text-align: left; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "El tema es del lector",
+    "overview": "La interfaz no impone una paleta: todo el color sale de cinco variables que la app calcula desde el color de texto que el usuario elige. El único color de marca es el naranja coral de tono 14°, recalculado para leerse sobre el fondo vigente. Es una herramienta, no un escaparate: pila del sistema, bordes de 1px derivados del texto, superficies planas. Biblioteca y Conversor son superficies para operar; el Lector es para leer.",
+    "keyCharacteristics": [
+      "Tema de 5 variables con contraste WCAG calculado: 7:1 para texto, 4.5:1 para el acento.",
+      "Derivadas --line, --soft, --muted mezcladas desde texto y fondo, nunca colores fijos.",
+      "Pila del sistema en UI; cuatro familias del sistema para leer; cero webfonts.",
+      "Íconos propios de trazo, todos de src/app/Icon.tsx.",
+      "Objetivos táctiles de 44px; foco visible de 3px en acento.",
+      "Español de México, de persona a persona."
+    ],
+    "rules": [
+      { "name": "The Cinco Variables Rule", "body": "Ningún color nuevo fijo en UI: usa --rsvp-* o una mezcla color-mix de ellas. La única excepción son los cuatro subrayados y las sombras negras translúcidas.", "section": "colors" },
+      { "name": "The Contraste Calculado Rule", "body": "El color que elija el usuario se ajusta en luminosidad antes que perder legibilidad: se sacrifica el tono exacto, nunca el 7:1. Toda paleta o fondo nuevo entra con ≥ 7:1 verificado con contrastRatio().", "section": "colors" },
+      { "name": "The Un Acento Rule", "body": "El naranja marca foco, posición y alerta. No rellena botones ni superficies; solo marcas pequeñas (insignia de conteo, barra de avance, palabra actual). El botón primario es texto invertido.", "section": "colors" },
+      { "name": "The Cero Webfonts Rule", "body": "Ninguna fuente se descarga. Una familia nueva entra en FONTS como pila del sistema con respaldos.", "section": "typography" },
+      { "name": "The Kicker Prohibido Rule", "body": "No hay rótulos pequeños sobre los títulos. El contexto va después del título, en --muted.", "section": "typography" },
+      { "name": "The Nada Tapado Rule", "body": "En escritorio, un panel abre una columna propia; nunca cubre el texto. Solo bajo 900px el cajón se vuelve hoja.", "section": "layout" },
+      { "name": "The Plano Hasta Flotar Rule", "body": "Tarjetas, avisos y paneles fijos no llevan sombra; solo menús, hojas y portadas.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do derivar todo color de --rsvp-text, --rsvp-bg y --rsvp-accent, y probar la vista con Negro, Sepia y Blanco.",
+      "Do recalcular --line, --soft y --muted en cualquier contenedor que cambie texto o fondo, como hace .reader.themed.",
+      "Do pasar el acento por accentOn() cuando el fondo no sea el del tema.",
+      "Do dar 44px a todo objetivo táctil; con pointer: coarse, también a fantasmas, segmentos, menú de mosaico y muestras.",
+      "Do respetar prefers-reduced-motion (sin transiciones ni animaciones).",
+      "Do escribir en español de México, de persona a persona: «palabras por minuto», «del libro», «min para terminar el capítulo», «Retomas donde te quedaste».",
+      "Do tratar Biblioteca y Conversor como superficies para operar, y el Lector como superficie para leer."
+    ],
+    "donts": [
+      "Don't usar emoji en la interfaz.",
+      "Don't usar franjas laterales de color en tarjetas, avisos o elementos de lista.",
+      "Don't poner kickers ni rótulos sobre los títulos.",
+      "Don't dibujar íconos fuera de Icon.tsx ni usar paquetes de íconos, fuentes de íconos o glifos.",
+      "Don't cargar webfonts ni recursos de terceros.",
+      "Don't rellenar botones o superficies con el acento; solo marcas pequeñas lo llevan de fondo.",
+      "Don't usar jerga ni anglicismos («WPM», «progress», «settings»).",
+      "Don't tapar el texto con un panel en pantallas de 900px o más."
+    ]
+  }
+}

@@ -63,4 +63,4 @@ web
 5. **Mínimas dependencias:** solo se agrega una librería cuando hacerlo a mano no tiene sentido (pdf.js).
 
 ## Accessibility & Inclusion
-- WCAG 2.2 AA como piso: contraste 7:1 por defecto en el texto de lectura, fuente Atkinson Hyperlegible disponible y todo operable con teclado y lector de pantalla.
+- WCAG 2.2 AA como piso: contraste 7:1 por defecto en el texto de lectura, fuentes del sistema (una de ellas «Legible»; Atkinson Hyperlegible autoalojada queda como mejora) y todo operable con teclado y lector de pantalla.
